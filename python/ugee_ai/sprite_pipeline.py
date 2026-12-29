@@ -591,6 +591,7 @@ def build_sprite_atlas(
     padding: int = 2,
     pivot_x: float = 0.5,
     pivot_y: float = 1.0,
+    infer_animation: bool = True,
 ) -> dict[str, Any]:
     """Empacota PNGs de sprites em atlas determinística com manifesto compatível com Rust."""
     source_root = Path(input_dir)
@@ -662,7 +663,7 @@ def build_sprite_atlas(
         if y + sprite.height + padding > max_height:
             raise ValueError("sprites excedem max_height; aumente o limite ou divida em mais de uma atlas")
         sprite_id = _slug(source_path.stem)
-        animation_match = re.match(r"^(?P<animation>.+?)[_-](?P<frame>\d+)$", source_path.stem)
+        animation_match = re.match(r"^(?P<animation>.+?)[_-](?P<frame>\d+)$", source_path.stem) if infer_animation else None
         animation_name = _slug(animation_match.group("animation")) if animation_match else None
         frame_index = int(animation_match.group("frame")) if animation_match else None
         if frame_index is not None and frame_index > 0xFFFFFFFF:
