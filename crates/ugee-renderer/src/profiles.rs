@@ -80,6 +80,15 @@ impl VisualProfile {
         }
     }
 
+    /// Identificador lógico do manifesto de atlas produzido pelo workflow v1.
+    /// Perfis de preservação nunca consultam o pacote Evolução.
+    pub const fn remaster_atlas(self) -> Option<&'static str> {
+        match self {
+            Self::Evolution => Some("metadata/sprite-atlas.json"),
+            Self::Original | Self::EnhancedHd | Self::CrtClassic => None,
+        }
+    }
+
     pub fn from_id(id: &str) -> Option<Self> {
         match id {
             "original" => Some(Self::Original),

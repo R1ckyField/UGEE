@@ -53,6 +53,9 @@ jobs:
       - name: Build TypeScript and Vite frontend
         working-directory: desktop
         run: npm run build
+      - name: Test desktop remaster workflow
+        working-directory: desktop
+        run: npm run test:remaster
       - name: Check Tauri Rust formatting
         run: cargo fmt --manifest-path desktop/src-tauri/Cargo.toml -- --check
       - name: Check Tauri backend
@@ -83,3 +86,22 @@ jobs:
         run: |
           $env:PYTHONPATH = "${{ github.workspace }}\python"
           python -m ugee_ai.cli diagnostics
+
+  remaster-workflow:
+    name: Remaster workflow and package interoperability
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build Rust package validator
+        run: cargo build --locked -p ugee-packages --bin ugee-hd
+      - name: Install CPU image dependencies
+        run: python -m pip install -e ./python
+      - name: Run workflow and cross-language validation
+        env:
+          PYTHONPATH: python
+          UGEE_HD_VALIDATOR: ${{ github.workspace }}/target/debug/ugee-hd
+        run: python -m unittest teste.python.test_remaster_workflow teste.python.test_desktop_workflow -v

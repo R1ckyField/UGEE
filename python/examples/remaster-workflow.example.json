@@ -1,0 +1,57 @@
+{
+  "formatVersion": 1,
+  "authorizedAssets": false,
+  "game": {
+    "id": "my-game",
+    "title": "Seu jogo autorizado",
+    "platform": "my-platform",
+    "region": "informar região",
+    "emulator": "informar emulador e versão",
+    "core": "informar core e versão",
+    "rom": "inputs/game.rom",
+    "sha256": "SUBSTITUIR_PELO_SHA256_REAL",
+    "characteristics": "informar resolução nativa, aspecto, paleta e observações"
+  },
+  "packageVersion": "1.0.0",
+  "visualPlan": {
+    "scale": 4,
+    "targetResolution": [1920, 1080],
+    "style": "pixel art HD",
+    "sharpness": "contornos nítidos",
+    "proportions": "preservar proporções e pivôs",
+    "colors": "paleta coerente",
+    "direction": "arte autorizada com orientação consistente",
+    "minimumFps": 50,
+    "minimumFrames": 300
+  },
+  "captures": [
+    {
+      "id": "sheet",
+      "path": "inputs/reference.png",
+      "resolution": [320, 240],
+      "scene": "descrever tela ou spritesheet",
+      "origin": "informar mecanismo de captura, emulador, core e estado de jogo"
+    }
+  ],
+  "assets": [
+    {
+      "id": "player-idle-0",
+      "category": "character",
+      "capture": "sheet",
+      "rect": [0, 0, 16, 16],
+      "pivot": [0.5, 1.0],
+      "layer": 2,
+      "animation": {"id": "player-idle", "frame": 0, "durationMs": 100},
+      "evolutionImage": "inputs/hero-idle-0-hd.png"
+    }
+  ],
+  "notApplicable": {
+    "scenario": "apenas exemplo; preencher inventário completo",
+    "object": "apenas exemplo; preencher inventário completo",
+    "hud": "apenas exemplo; preencher inventário completo",
+    "sprite": "apenas exemplo; preencher inventário completo",
+    "animation": "apenas exemplo; preencher inventário completo",
+    "palette": "apenas exemplo; preencher inventário completo",
+    "screen": "apenas exemplo; preencher inventário completo"
+  }
+}

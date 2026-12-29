@@ -17,6 +17,7 @@ use ugee_core::{
 #[path = "../../../emuladores/atari2600/mod.rs"]
 mod atari2600;
 mod remaster;
+mod remaster_workflow;
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -1831,7 +1832,7 @@ fn prepare_game_execution(
     emulator_id: String,
     core_id: Option<String>,
     runtime_bindings: BTreeMap<String, String>,
-visual_profile: String,
+    visual_profile: String,
 ) -> Result<PreparedLaunch, String> {
     let root = root_from_systems_path(&systems_path);
     let core = open_core_with_state(&app, systems_path, settings_path)?;
@@ -1846,7 +1847,11 @@ visual_profile: String,
     let prepared = core
         .prepare_launch(&plan, &bindings)
         .map_err(|error| format!("Não foi possível preparar os argumentos: {error}"))?;
-    remaster::apply_graphics_profile(atari2600::resolve_launch(prepared, root.as_deref())?, root.as_deref(), &visual_profile)
+    remaster::apply_graphics_profile(
+        atari2600::resolve_launch(prepared, root.as_deref())?,
+        root.as_deref(),
+        &visual_profile,
+    )
 }
 
 #[tauri::command]
@@ -1861,7 +1866,7 @@ fn start_game_session(
     emulator_id: String,
     core_id: Option<String>,
     runtime_bindings: BTreeMap<String, String>,
-visual_profile: String,
+    visual_profile: String,
 ) -> Result<SessionStartResult, String> {
     let requested_paths = (PathBuf::from(&systems_path), PathBuf::from(&settings_path));
     let mut runtime = desktop_runtime
@@ -1912,7 +1917,11 @@ visual_profile: String,
     let prepared = core
         .prepare_launch(&plan, &bindings)
         .map_err(|error| format!("Não foi possível preparar a execução: {error}"))?;
-    let prepared = remaster::apply_graphics_profile(atari2600::resolve_launch(prepared, root.as_deref())?, root.as_deref(), &visual_profile)?;
+    let prepared = remaster::apply_graphics_profile(
+        atari2600::resolve_launch(prepared, root.as_deref())?,
+        root.as_deref(),
+        &visual_profile,
+    )?;
 
     if prepared.program.trim().is_empty() {
         return Err("O executável do emulador está vazio.".to_owned());
@@ -2383,6 +2392,8 @@ pub fn run() {
             remaster::start_evolution_remaster,
             remaster::get_evolution_remaster_status,
             remaster::activate_evolution_remaster,
+            remaster_workflow::run_remaster_workflow,
+            remaster_workflow::capture_remaster_reference,
             load_user_state,
             remember_platform_selection,
             toggle_game_favorite,

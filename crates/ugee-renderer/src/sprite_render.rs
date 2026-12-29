@@ -4,7 +4,7 @@ use wgpu::util::DeviceExt;
 
 use crate::{
     FrameImage, GpuTexture, PixelViewport, RendererError, SpriteAtlasManifest, TextureFilter,
-    Vertex, wgpu,
+    Vertex, VisualProfile, wgpu,
 };
 
 const MAX_SPRITES_PER_DRAW: usize = 4096;
@@ -37,6 +37,30 @@ impl GpuSpriteAtlas {
             })?;
         let texture = GpuTexture::from_frame(device, queue, frame, filter)?;
         Ok(Self { texture, manifest })
+    }
+
+    /// Carrega o pacote somente no perfil Evolução. O adaptador resolve o
+    /// logical ID com PackageManager e decodifica a textura RGBA8 do mesmo
+    /// pacote validado; os demais perfis nem sequer invocam o carregador.
+    /// Falhas da Evolução são explícitas, não mascaradas como um remaster.
+    pub fn for_profile(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        profile: VisualProfile,
+        load: impl FnOnce(&str) -> Result<(SpriteAtlasManifest, FrameImage), RendererError>,
+    ) -> Result<Option<Self>, RendererError> {
+        let Some(logical_id) = profile.remaster_atlas() else {
+            return Ok(None);
+        };
+        let (manifest, frame) = load(logical_id)?;
+        Self::new(
+            device,
+            queue,
+            &frame,
+            manifest,
+            profile.preset().texture_filter,
+        )
+        .map(Some)
     }
 
     pub fn manifest(&self) -> &SpriteAtlasManifest {

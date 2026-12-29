@@ -7,7 +7,8 @@
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "test:remaster": "node --experimental-strip-types --test tests/remaster-workflow.test.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.0.0",
@@ -15,6 +16,7 @@
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.0.0",
+    "jsdom": "^26.1.0",
     "typescript": "^5.9.3",
     "vite": "^8.4.6"
   }

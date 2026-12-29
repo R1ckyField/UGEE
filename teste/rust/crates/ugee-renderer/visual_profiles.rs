@@ -64,3 +64,14 @@ fn ids_de_perfil_sao_estaveis_e_aceitam_aliases() {
     );
     assert_eq!(VisualProfile::from_id("not-a-profile"), None);
 }
+
+#[test]
+fn somente_evolucao_resolve_atlas_remasterizada() {
+    assert_eq!(VisualProfile::Original.remaster_atlas(), None);
+    assert_eq!(VisualProfile::EnhancedHd.remaster_atlas(), None);
+    assert_eq!(VisualProfile::CrtClassic.remaster_atlas(), None);
+    assert_eq!(
+        VisualProfile::Evolution.remaster_atlas(),
+        Some("metadata/sprite-atlas.json")
+    );
+}

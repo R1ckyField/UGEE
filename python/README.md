@@ -132,3 +132,10 @@ Consulte [`../docs/BLOCO5_6_FERRAMENTAS_REMASTERIZACAO.md`](../docs/BLOCO5_6_FER
 $env:PYTHONPATH = (Resolve-Path .\python).Path
 python -m unittest discover -s .\teste\python -v
 ```
+
+### Fluxo auditável de remasterização em 10 etapas
+
+O comando `ugee-remaster` oferece um workflow local com receita versionada,
+referências verificadas, recorte de sprites, atlas, comparação, testes de perfil,
+revisão obrigatória e empacotamento. Veja [REMASTER_WORKFLOW.md](REMASTER_WORKFLOW.md)
+para instruções, limites e integração ao renderer.

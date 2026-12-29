@@ -107,9 +107,15 @@ Copy-Item -Path (Join-Path $Root 'config\*') -Destination (Join-Path $stage 'con
 $pythonPackageDestination = Join-Path $stage 'python\ugee_ai'
 New-Item -ItemType Directory -Path $pythonPackageDestination -Force | Out-Null
 Copy-Item -Path (Join-Path $Root 'python\ugee_ai\*') -Destination $pythonPackageDestination -Recurse -Force
-foreach ($file in @('pyproject.toml', 'requirements.txt', 'README.md', 'install-ai-cpu.ps1', 'install-ai-cuda-pascal.ps1')) {
+foreach ($file in @('pyproject.toml', 'requirements.txt', 'README.md', 'REMASTER_WORKFLOW.md', 'install-ai-cpu.ps1', 'install-ai-cuda-pascal.ps1')) {
     $source = Join-Path $Root (Join-Path 'python' $file)
     if (Test-Path -LiteralPath $source -PathType Leaf) { Copy-Item -LiteralPath $source -Destination (Join-Path $stage 'python') -Force }
+}
+$recipeExample = Join-Path $Root 'python\examples\remaster-workflow.example.json'
+if (Test-Path -LiteralPath $recipeExample -PathType Leaf) {
+    $examplesDir = Join-Path $stage 'python\examples'
+    New-Item -ItemType Directory -Path $examplesDir -Force | Out-Null
+    Copy-Item -LiteralPath $recipeExample -Destination $examplesDir -Force
 }
 foreach ($file in @('BLOCO5_MOTOR_GRAFICO.md', 'BLOCO6_INTELIGENCIA_ARTIFICIAL.md', 'BLOCO7_PACOTES_HD.md', 'BLOCO8_VALIDACAO.md', 'BLOCO8_DISTRIBUICAO.md', 'BLOCO8_DESKTOP_INTEGRACAO.md')) {
     $source = Join-Path $Root $file
