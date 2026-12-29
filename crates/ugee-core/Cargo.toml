@@ -30,3 +30,7 @@ ugee-packages = { path = "../ugee-packages" }
 [[test]]
 name = "etapas_finais"
 path = "../../teste/rust/crates/ugee-core/etapas_finais.rs"
+
+[[example]]
+name = "live_package_smoke"
+path = "../../teste/rust/examples/ugee-core/live_package_smoke.rs"

@@ -73,6 +73,8 @@ pub use ugee_recompiler::{
     inspect_container_bytes, optimize_ir, recompile_file, validate_ir, validate_package_directory,
 };
 
+mod live_packages;
+
 /// API gráfica do UGEE (a GPU só é inicializada sob demanda).
 pub mod graphics {
     pub use ugee_renderer::*;
@@ -85,5 +87,6 @@ pub mod ai {
 
 /// Catálogo, instalação e resolução de pacotes gráficos HD.
 pub mod hd_packages {
+    pub use crate::live_packages::load_active_live_sprites;
     pub use ugee_packages::*;
 }

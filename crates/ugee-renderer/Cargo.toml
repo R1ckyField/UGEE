@@ -10,6 +10,8 @@ serde.workspace = true
 serde_json.workspace = true
 wgpu.workspace = true
 bytemuck = { version = "1.23", features = ["derive"] }
+sha2 = "0.10.9"
+png = "0.18.1"
 
 [dev-dependencies]
 pollster = "0.4.0"
@@ -50,3 +52,7 @@ path = "../../teste/rust/examples/ugee-renderer/render_smoke.rs"
 [[example]]
 name = "visual_profiles_smoke"
 path = "../../teste/rust/examples/ugee-renderer/visual_profiles_smoke.rs"
+
+[[test]]
+name = "live_sprite"
+path = "../../teste/rust/crates/ugee-renderer/live_sprite.rs"

@@ -98,10 +98,13 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - name: Build Rust package validator
         run: cargo build --locked -p ugee-packages --bin ugee-hd
+      - name: Build live sprite package smoke test
+        run: cargo build --locked -p ugee-core --example live_package_smoke
       - name: Install CPU image dependencies
         run: python -m pip install -e ./python
       - name: Run workflow and cross-language validation
         env:
           PYTHONPATH: python
           UGEE_HD_VALIDATOR: ${{ github.workspace }}/target/debug/ugee-hd
+          UGEE_LIVE_PACKAGE_SMOKE: ${{ github.workspace }}/target/debug/examples/live_package_smoke
         run: python -m unittest teste.python.test_remaster_workflow teste.python.test_desktop_workflow -v
