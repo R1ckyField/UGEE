@@ -179,3 +179,41 @@ validada com uma instalação RetroArch/Stella compatível e ROM autorizada.
 Testes isolados: `python -m unittest teste.python.test_desktop_workflow -v`.
 As fixtures de captura simulam o processo do RetroArch, não executam ROMs
 ou validam screenshots de um core real.
+
+## Runtime de substituição de regiões ao vivo
+
+Novas preparações gravam `liveMatch` no catálogo: SHA-256 dos bytes RGBA8
+nativos antes da remoção de fundo, resolução integral do frame e, quando
+aplicável, a cor de fundo plana declarada explicitamente pelo operador.
+A captura precisa corresponder aos pixels nativos do backend, sem filtros,
+escalonamento, rotação ou bordas adicionadas. Assets transparentes sobre uma
+captura opaca sem fundo plano exato são deixados sem regra de runtime.
+Pacotes antigos continuam legíveis, mas não possuem regras ao vivo; uma
+nova preparação/revisão é necessária para obtê-las.
+
+O backend nativo calcula SHA-256 da ROM efetivamente carregada e chama
+`ugee_core::hd_packages::load_active_live_sprites` com o jogo, a plataforma e
+o perfil. O carregador verifica a resolução dos arquivos pelo PackageManager
+e rejeita misturas de versões, atlas inválidas e ROM incompatível. O backend
+entrega frames RGBA8 compactados ao `LiveSpriteRuntime::process` ou a
+`SurfacePresenter::render_live_frame_with_profile`. Para renderização
+offscreen utilize `GpuCompositor::render_live_frame_to_target_with_profile`.
+Só Evolução aplica substituições. Um frame incompatível ou com regiões
+sobrepostas ambíguas mantém pixels originais nessas áreas; a contagem
+`applied` permite monitorar cobertura. O conteúdo original não é alterado.
+
+Esta é uma implementação conservadora por recorte exato e posição fixa,
+não um detector semântico, rastreador de objetos ou integração automática
+com o callback de vídeo de todos os cores Libretro. Movimentos precisam
+de referências nas posições correspondentes; fundos variáveis, alterações
+de paleta e oclusões podem resultar em fallback. O backend precisa conectar
+a chegada de frames ao runtime; o processo externo RetroArch do Desktop
+ainda não chama essa API. A composição CPU tem limite de 16 milhões de
+pixels HD por frame e usa a GPU para apresentação; desempenho de 60 FPS
+depende de hardware e de conteúdo, e deve ser medido em jogo. A revisão
+manual e a evidência real continuam obrigatórias antes de empacotar.
+
+Testes: `cargo test -p ugee-renderer --test live_sprite`, e, com adaptador
+wgpu disponível, `cargo test -p ugee-renderer --test live_sprite -- --ignored`.
+A CI de interoperabilidade também instala, ativa e testa um pacote sintético
+Python com `live_package_smoke`, sem ROM comercial nem arte protegida.

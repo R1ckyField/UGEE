@@ -82,11 +82,40 @@ class WorkflowTests(unittest.TestCase):
         # CI compila o validador Rust para confirmar interoperabilidade binária.
         if validator := os.environ.get("UGEE_HD_VALIDATOR"):
             subprocess.run([validator, "validate", str(self.output)], check=True)
+        if smoke := os.environ.get("UGEE_LIVE_PACKAGE_SMOKE"):
+            raw = self.root / "native.rgba"
+            with Image.open(self.root / "reference.png") as image:
+                raw.write_bytes(image.convert("RGBA").tobytes())
+            subprocess.run([smoke, str(self.output), str(self.root / "installed"), "synthetic", "fixture",
+                            self.recipe["game"]["sha256"], "16", "8", str(raw), "2"], check=True)
         logical = {a["logicalId"] for a in result["manifest"]["assets"]}
         self.assertEqual(logical, {"assets/atlas.png", "metadata/sprite-atlas.json", "metadata/remaster.json"})
         self.assertEqual(hashlib.sha256((self.root / "test.rom").read_bytes()).hexdigest(), self.recipe["game"]["sha256"])
         with self.assertRaises(FileExistsError):
             package(self.work, self.output)
+
+    def test_live_fingerprint_uses_native_rgba_and_position(self):
+        self.run_prepare()
+        report = json.loads((self.work / "report.json").read_text())
+        with Image.open(self.root / "reference.png") as image:
+            native = image.convert("RGBA").crop((0, 0, 8, 8)).tobytes()
+        live = report["assets"][0]["liveMatch"]
+        self.assertEqual(live["rgbaSha256"], hashlib.sha256(native).hexdigest())
+        self.assertEqual(live["frameSize"], [16, 8])
+        self.assertIsNone(live["backgroundRgb"])
+        metadata = json.loads((self.work / "runtime/metadata/remaster.json").read_text())
+        self.assertEqual(metadata["assets"][0]["liveMatch"], live)
+
+    def test_live_transparency_requires_safe_background(self):
+        with Image.open(self.root / "reference.png") as image:
+            opaque = Image.new("RGBA", image.size, (1, 2, 3, 255))
+            opaque.alpha_composite(image)
+            opaque.save(self.root / "reference.png")
+        self.recipe["assets"][1]["backgroundColor"] = "#010203"
+        self.run_prepare()
+        report = json.loads((self.work / "report.json").read_text())
+        self.assertIsNone(report["assets"][0]["liveMatch"])
+        self.assertEqual(report["assets"][1]["liveMatch"]["backgroundRgb"], [1, 2, 3])
 
     def test_corrupted_package_rejected(self):
         self.run_prepare()

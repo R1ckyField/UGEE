@@ -1,6 +1,6 @@
 use crate::{
-    FrameImage, GpuRenderTarget, GpuTexture, PixelViewport, PostProcessSettings, QuadGeometry,
-    RendererError, ScaleMode, TextureFilter, VisualProfile, calculate_viewport,
+    FrameImage, GpuRenderTarget, GpuTexture, LiveSpriteRuntime, PixelViewport, PostProcessSettings,
+    QuadGeometry, RendererError, ScaleMode, TextureFilter, VisualProfile, calculate_viewport,
     pipeline::{EffectsUniform, PipelineResources},
     wgpu,
 };
@@ -95,6 +95,33 @@ impl GpuCompositor {
             preset.post_process,
             preset.scale_mode,
         )
+    }
+
+    /// Offscreen equivalent of the live surface entry point (e.g. previews).
+    pub fn render_live_frame_to_target_with_profile(
+        &self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        target: &GpuRenderTarget,
+        frame: &FrameImage,
+        profile: VisualProfile,
+        runtime: Option<&LiveSpriteRuntime>,
+    ) -> Result<(PixelViewport, usize), RendererError> {
+        if let Some(runtime) = runtime {
+            let result = runtime.process(frame, profile)?;
+            let viewport = self.render_frame_to_target_with_profile(
+                device,
+                queue,
+                target,
+                &result.frame,
+                profile,
+            )?;
+            Ok((viewport, result.applied))
+        } else {
+            let viewport =
+                self.render_frame_to_target_with_profile(device, queue, target, frame, profile)?;
+            Ok((viewport, 0))
+        }
     }
 
     /// Compõe uma textura em uma view externa (por exemplo, uma SurfaceTexture).

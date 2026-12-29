@@ -1,6 +1,6 @@
 use crate::{
-    CompositorConfig, FrameImage, GpuCompositor, GpuTexture, PostProcessSettings, RendererError,
-    ScaleMode, TextureFilter, VisualProfile, wgpu,
+    CompositorConfig, FrameImage, GpuCompositor, GpuTexture, LiveSpriteRuntime,
+    PostProcessSettings, RendererError, ScaleMode, TextureFilter, VisualProfile, wgpu,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -221,5 +221,25 @@ impl<'window> SurfacePresenter<'window> {
             preset.post_process,
             preset.scale_mode,
         )
+    }
+    /// Entry point for a native emulator video backend. Profile selection
+    /// and replacement happen before GPU upload; the source remains untouched.
+    pub fn render_live_frame_with_profile(
+        &self,
+        compositor: &GpuCompositor,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        frame: &FrameImage,
+        profile: VisualProfile,
+        runtime: Option<&LiveSpriteRuntime>,
+    ) -> Result<usize, RendererError> {
+        if let Some(runtime) = runtime {
+            let result = runtime.process(frame, profile)?;
+            self.render_frame_with_profile(compositor, device, queue, &result.frame, profile)?;
+            Ok(result.applied)
+        } else {
+            self.render_frame_with_profile(compositor, device, queue, frame, profile)?;
+            Ok(0)
+        }
     }
 }

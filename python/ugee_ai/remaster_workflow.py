@@ -7,6 +7,7 @@ identidades de ROM, não executa ROMs nem afirma que um adaptador existe.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import re
@@ -193,6 +194,9 @@ def _prepare(recipe_path, staging):
         aggregate_pixels += w*h*scale*scale
         _require(aggregate_pixels <= MAX_PIXELS, "limite agregado de pixels HD excedido")
         crop = image.crop((x, y, x+w, y+h))
+        # Hash the untouched native RGBA bytes, not the PNG or masked crop.
+        native_sha = hashlib.sha256(crop.tobytes()).hexdigest()
+        native_opaque = crop.getchannel("A").getextrema() == (255, 255)
         if item.get("backgroundColor") is not None:
             tolerance = item.get("backgroundTolerance", 0)
             _require(_int(tolerance) and 0 <= tolerance <= 255, "tolerância de fundo inválida")
@@ -231,7 +235,17 @@ def _prepare(recipe_path, staging):
         comparison.save(comparisons / f"{name}.png")
         info = sprites.inspect_sprite_image(crop_path)
         info.pop("path", None)
-        records.append({"id": name, "category": category, "capture": source_id, "rect": rect,
+        # A color-key is an explicit operator assertion of a flat background.
+        # If no key was supplied, transparent candidates cannot erase opaque pixels safely.
+        live = None
+        key = item.get("backgroundColor")
+        if key is not None and item.get("backgroundTolerance", 0) == 0 and native_opaque:
+            rgb = sprites.parse_color(key) if isinstance(key, str) else list(key)
+            _require(len(rgb) == 3 and all(_int(v) and 0 <= v <= 255 for v in rgb), "cor-chave inválida")
+            live = {"rgbaSha256": native_sha, "frameSize": list(image.size), "backgroundRgb": list(rgb)}
+        elif key is None and (not native_opaque or candidate.getchannel("A").getextrema() == (255, 255)):
+            live = {"rgbaSha256": native_sha, "frameSize": list(image.size), "backgroundRgb": None}
+        records.append({"liveMatch": live, "id": name, "category": category, "capture": source_id, "rect": rect,
                         "pivot": pivot, "layer": layer, "animation": animation, "original": info,
                         "evolutionSha256": _sha(candidate_path), "hdSize": list(size_hd)})
     _require(categories.isdisjoint(coverage) and categories | set(coverage) == CATEGORIES,
@@ -259,7 +273,7 @@ def _prepare(recipe_path, staging):
     _write(runtime / "metadata" / "remaster.json", {
         "formatVersion": 1, "game": identity, "visualPlan": plan, "profiles": PROFILES,
         "assets": records, "notApplicable": coverage, "packageVersion": version,
-        "runtimeNote": "A composição em jogo exige adaptador de eventos/sprites para a plataforma.",
+        "runtimeNote": "Correspondência exata de recortes RGBA na posição cadastrada; a apresentação ao vivo depende de um backend de frames.",
     })
     files = _inventory(staging)
     _require(_sha(rom) == digest, "ROM alterada durante a preparação")
