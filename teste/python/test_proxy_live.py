@@ -59,6 +59,14 @@ def write_frame(image: Image.Image, path: Path, curve: int, rival_dx: int = 0, r
 class LiveProxyCallbackTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
+        # O CMake só constrói o host nativo de teste em Unix; os dois fontes
+        # mock ainda não estão versionados nesta revisão do repositório.
+        if os.name != "posix":
+            raise unittest.SkipTest("Host de teste do proxy nativo disponível somente em Unix")
+        native = ROOT / "teste" / "native"
+        missing = [name for name in ("mock_stella_core.cpp", "proxy_host_test.cpp") if not (native / name).is_file()]
+        if missing:
+            raise unittest.SkipTest(f"Fixtures C++ do proxy ausentes: {', '.join(missing)}")
         if not CAPTURE.is_file():
             raise FileNotFoundError(f"Fixture Enduro ausente: {CAPTURE}")
         cls.temp = tempfile.TemporaryDirectory(prefix="ugee-proxy-build-")

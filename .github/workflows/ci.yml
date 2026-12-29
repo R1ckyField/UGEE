@@ -53,6 +53,9 @@ jobs:
       - name: Build TypeScript and Vite frontend
         working-directory: desktop
         run: npm run build
+      - name: Test desktop remaster workflow
+        working-directory: desktop
+        run: npm run test:remaster
       - name: Check Tauri Rust formatting
         run: cargo fmt --manifest-path desktop/src-tauri/Cargo.toml -- --check
       - name: Check Tauri backend
@@ -101,4 +104,4 @@ jobs:
         env:
           PYTHONPATH: python
           UGEE_HD_VALIDATOR: ${{ github.workspace }}/target/debug/ugee-hd
-        run: python -m unittest teste.python.test_remaster_workflow -v
+        run: python -m unittest teste.python.test_remaster_workflow teste.python.test_desktop_workflow -v

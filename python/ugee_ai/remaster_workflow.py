@@ -158,6 +158,8 @@ def _prepare(recipe_path, staging):
         shutil.copyfile(path, destination)
         captures[name] = destination
         metadata = sprites.inspect_sprite_image(destination)
+        if "sha256" in item:
+            _require(item["sha256"] == metadata["sha256"], f"SHA-256 da captura diverge: {name}")
         metadata.pop("path", None)
         capture_records.append({"id": name, "origin": origin, "scene": scene, **metadata})
 

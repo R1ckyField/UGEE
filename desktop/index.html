@@ -389,18 +389,67 @@ O UGEE examina os arquivos ROM em <code>roms\[pasta da plataforma]</code>. A <co
 
                     <div class="visual-remaster-control">
                       <label>
-                        <span>PERFIL GRÃFICO DO JOGO</span>
-                        <select id="visual-profile-select" aria-label="Perfil grÃ¡fico do jogo">
+                        <span>PERFIL GRÁFICO DO JOGO</span>
+                        <select id="visual-profile-select" aria-label="Perfil gráfico do jogo">
                           <option value="original">Original</option>
-                          <option value="aprimorado_hd">Aprimorado HD â€” remaster automÃ¡tico por IA</option>
-                          <option value="crt_classic">CRT ClÃ¡ssico</option>
-                          <option value="evolution">EvoluÃ§Ã£o â€” assets e cenÃ¡rios remasterizados</option>
+                          <option value="aprimorado_hd">Aprimorado HD</option>
+                          <option value="crt_classic">CRT Clássico</option>
+                          <option value="evolution">Evolução — assets remasterizados</option>
                         </select>
                       </label>
-                      <p id="visual-profile-status" role="status" aria-live="polite">
-                        O backend cria prompts e assets automaticamente. A geraÃ§Ã£o remota usa GEMINI_API_KEY e pode consumir crÃ©ditos; assets HD jÃ¡ existentes sÃ£o reutilizados.
-                      </p>
+                      <p id="visual-profile-status" role="status" aria-live="polite"></p>
                     </div>
+                    <details class="remaster-workflow-panel" id="remaster-workflow">
+                      <summary>Remasterização em 10 etapas</summary>
+                      <div class="remaster-workflow-fields">
+                        <label>Receita JSON autorizada
+                          <input id="rw-recipe" readonly placeholder="Selecione a receita JSON">
+                        </label>
+                        <button class="secondary-button" id="rw-pick-recipe" type="button">Selecionar receita</button>
+                        <label>Frames de referência (1–3600, até 6)
+                          <input id="rw-frames" value="60, 180, 360" inputmode="numeric">
+                        </label>
+                        <label class="rw-check"><input id="rw-authorized" type="checkbox"> Tenho autorização para capturar esta ROM.</label>
+                        <button class="secondary-button" id="rw-capture" type="button">Capturar pelo RetroArch / Stella</button>
+                        <p class="rw-note">Capturas de inicialização isoladas. Selecione o jogo e o núcleo Stella; a receita original não será alterada.</p>
+                        <button class="primary-button" id="rw-prepare" type="button">Preparar remaster (etapas 1–8)</button>
+                        <label>Trabalho preparado
+                          <input id="rw-work" readonly placeholder="Pasta do relatório">
+                        </label>
+                        <button class="secondary-button" id="rw-pick-work" type="button">Abrir trabalho existente</button>
+                        <label>Comparar asset
+                          <select id="rw-asset"><option value="">Selecione um trabalho</option></select>
+                        </label>
+                        <figure id="rw-preview" hidden>
+                          <img id="rw-image" alt="Original ampliado à esquerda e candidato Evolução à direita">
+                          <figcaption>Original ampliado (esquerda) · Evolução (direita)</figcaption>
+                        </figure>
+                        <label>Revisor <input id="rw-reviewer" autocomplete="off"></label>
+                        <label>Observações <textarea id="rw-notes" rows="2"></textarea></label>
+                        <label>Relatório de execução dos quatro perfis
+                          <input id="rw-runtime" readonly placeholder="JSON de evidências reais">
+                        </label>
+                        <button class="secondary-button" id="rw-pick-runtime" type="button">Selecionar relatório</button>
+                        <fieldset id="rw-checks"><legend>Verificações confirmadas pelo revisor</legend>
+                          <label class="rw-check"><input type="checkbox" value="captures_authentic"> Capturas autênticas</label>
+                          <label class="rw-check"><input type="checkbox" value="visual_fidelity"> Fidelidade visual</label>
+                          <label class="rw-check"><input type="checkbox" value="animation"> Animações</label>
+                          <label class="rw-check"><input type="checkbox" value="controls"> Controles</label>
+                          <label class="rw-check"><input type="checkbox" value="renderer"> Renderer</label>
+                          <label class="rw-check"><input type="checkbox" value="shaders"> Shaders</label>
+                          <label class="rw-check"><input type="checkbox" value="performance"> Desempenho</label>
+                        </fieldset>
+                        <div class="rw-actions">
+                          <button class="secondary-button" id="rw-reject" type="button">Rejeitar</button>
+                          <button class="primary-button" id="rw-approve" type="button">Aprovar revisão</button>
+                        </div>
+                        <div class="rw-actions">
+                          <button class="primary-button" id="rw-package" type="button">Gerar .ugeehd</button>
+                          <button class="secondary-button" id="rw-validate" type="button">Validar pacote</button>
+                        </div>
+                        <pre id="rw-result" role="status" aria-live="polite">Selecione uma receita ou trabalho para começar.</pre>
+                      </div>
+                    </details>
                     <div class="launch-plan" id="launch-plan" hidden>
                       <div class="launch-plan-status">
                         <span>VALIDAÇÃO DO NÚCLEO RUST</span>

@@ -53,7 +53,14 @@ impl GpuSpriteAtlas {
             return Ok(None);
         };
         let (manifest, frame) = load(logical_id)?;
-        Self::new(device, queue, &frame, manifest, profile.preset().texture_filter).map(Some)
+        Self::new(
+            device,
+            queue,
+            &frame,
+            manifest,
+            profile.preset().texture_filter,
+        )
+        .map(Some)
     }
 
     pub fn manifest(&self) -> &SpriteAtlasManifest {

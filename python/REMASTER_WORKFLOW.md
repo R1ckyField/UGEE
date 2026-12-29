@@ -143,3 +143,39 @@ cores, geração de arte protegida, teste de controle físico, captura automatiz
 de RetroArch ou instalação automática pela UI da receita v1. Para estas etapas,
 cada plataforma precisa de um adaptador e arte autorizada. O fluxo geral impede
 que uma etapa pendente seja considerada uma entrega aprovada.
+
+## Interface Desktop e captura RetroArch / Stella
+
+Na ficha do jogo Atari 2600, selecione o emulador Libretro e o núcleo Stella
+(ou Stella2014) e abra **Remasterização em 10 etapas** na área de execução.
+Encerre as sessões de jogo abertas. Escolha uma receita autorizada com SHA-256 da ROM correta. Informe de um a seis
+números de frames (1–3600), confirme a autorização e clique em Capturar.
+O backend usa o executável e o core do plano de execução do jogo selecionado,
+iniciando RetroArch com `--max-frames`, `--max-frames-ss` e
+`--max-frames-ss-path`. É necessário um build do RetroArch com suporte a essas
+opções de captura. O emulador é executado novamente a partir da inicialização
+para cada frame, com uma cópia da ROM e configuração, logs e diretórios de
+salvamento descartáveis. Não usa comandos por rede, captura de desktop, nem
+altera a sessão normal do jogo. Cada execução tem timeout de 90 segundos.
+
+A captura cria uma pasta ao lado da receita e um novo JSON contendo os IDs,
+caminhos relativos, dimensões e hashes das imagens PNG. A receita e a ROM
+originais são preservadas. Confira as capturas, ajuste os retângulos e os IDs
+dos assets na nova receita e complete os demais campos antes de preparar.
+O número solicitado é um limite de execução do RetroArch, não um timestamp
+assinável nem garantia de que a tela inicial contém todos os elementos.
+A resolução registrada é a do PNG recebido; confira proporções e resolução
+nativa antes da aprovação. Outros emuladores e cores são rejeitados explicitamente.
+
+O painel permite preparar, reabrir um trabalho, visualizar comparações de
+assets, registrar rejeição/aprovação com os sete controles e o relatório
+de execução real, empacotar e validar. A aprovação não é automática; a
+exportação não instala nem ativa os sprites em tempo real. Selecionar
+Aprimorado HD ou Evolução não executa mais geração remota automaticamente.
+As funções legadas do backend permanecem disponíveis para compatibilidade,
+mas não são utilizadas pelo novo painel. A captura real precisa ser
+validada com uma instalação RetroArch/Stella compatível e ROM autorizada.
+
+Testes isolados: `python -m unittest teste.python.test_desktop_workflow -v`.
+As fixtures de captura simulam o processo do RetroArch, não executam ROMs
+ou validam screenshots de um core real.

@@ -4810,3 +4810,28 @@ body { font-size: 15px; }
 @media (max-width: 760px) {
   .visual-remaster-control { grid-template-columns: 1fr; }
 }
+/* Remasterização auditável: mantém a linguagem e os botões do launcher. */
+.remaster-workflow-panel {
+  border: 1px solid rgba(145, 170, 203, .25);
+  border-radius: 12px;
+  padding: 12px;
+  margin: 12px 0;
+  min-width: 0;
+}
+.remaster-workflow-panel summary { cursor: pointer; font-weight: 700; color: inherit; }
+.remaster-workflow-fields { display: grid; gap: 10px; margin-top: 12px; }
+.remaster-workflow-fields label { display: grid; gap: 5px; font-size: .85rem; }
+.remaster-workflow-fields input:not([type=checkbox]), .remaster-workflow-fields textarea, .remaster-workflow-fields select {
+  width: 100%; min-width: 0; box-sizing: border-box; padding: 9px; border: 1px solid #526078;
+  border-radius: 7px; color: inherit; background: rgba(15, 23, 42, .65);
+}
+.remaster-workflow-fields .rw-check { display: flex; align-items: center; gap: 8px; }
+.remaster-workflow-fields fieldset { border: 1px solid #526078; padding: 10px; display: grid; gap: 7px; min-width: 0; }
+.remaster-workflow-fields .rw-note { font-size: .8rem; opacity: .85; margin: 0; }
+.remaster-workflow-fields .rw-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.remaster-workflow-fields .rw-actions button { flex: 1 1 130px; }
+.remaster-workflow-fields figure { margin: 0; }
+.remaster-workflow-fields figure img { max-width: 100%; display: block; image-rendering: pixelated; border-radius: 6px; }
+.remaster-workflow-fields figcaption { font-size: .8rem; }
+.remaster-workflow-fields pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .8rem; padding: 10px; max-height: 220px; overflow: auto; border: 1px solid #526078; border-radius: 7px; }
+.remaster-workflow-fields pre[data-error="true"] { color: #ef8585; }
