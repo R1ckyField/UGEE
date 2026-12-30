@@ -179,7 +179,25 @@ def _generator_command() -> list[str] | None:
     if not raw:
         return None
     # Sem shell=True: evita expansão de comandos, pipes e redirecionamentos.
-    return shlex.split(raw, posix=(os.name != "nt"))
+    if os.name != "nt":
+        return shlex.split(raw)
+    # Windows shlex(posix=False) retains quotes; subprocess escapes them again.
+    import ctypes
+    from ctypes import wintypes
+    shell32 = ctypes.WinDLL("shell32", use_last_error=True)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    shell32.CommandLineToArgvW.argtypes = [wintypes.LPCWSTR, ctypes.POINTER(ctypes.c_int)]
+    shell32.CommandLineToArgvW.restype = ctypes.POINTER(wintypes.LPWSTR)
+    kernel32.LocalFree.argtypes = [ctypes.c_void_p]
+    kernel32.LocalFree.restype = ctypes.c_void_p
+    count = ctypes.c_int()
+    argv = shell32.CommandLineToArgvW(raw, ctypes.byref(count))
+    if not argv:
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        return [argv[i] for i in range(count.value)]
+    finally:
+        kernel32.LocalFree(ctypes.cast(argv, ctypes.c_void_p))
 
 
 def _find_reference_image(workspace_root: Path, game_id: str) -> Path | None:
