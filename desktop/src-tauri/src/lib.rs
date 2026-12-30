@@ -130,6 +130,7 @@ struct GameLibraryPage {
     platform_id: String,
     gamelist_path: String,
     catalog_game_count: usize,
+    preview_video_indices: Vec<usize>,
     page: usize,
     page_size: usize,
     total_entries: usize,
@@ -1458,6 +1459,14 @@ fn load_platform_games(
     }
 
     let catalog_game_count = catalog.stats().games;
+    // Only ROM-verified entries, from the whole catalog (not just page one).
+    let preview_video_indices = catalog
+        .entries
+        .iter()
+        .enumerate()
+        .filter(|(_, entry)| entry_kind(entry) == "game" && entry.media.video().is_some())
+        .filter_map(|(index, _)| original_indices.get(index).copied())
+        .collect();
     let entries = result
         .items
         .into_iter()
@@ -1498,6 +1507,7 @@ fn load_platform_games(
         platform_id: catalog.platform_id.clone(),
         gamelist_path: effective_gamelist_path,
         catalog_game_count,
+        preview_video_indices,
         page: result.page,
         page_size: result.page_size,
         total_entries: result.total_entries,

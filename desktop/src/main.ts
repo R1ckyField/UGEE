@@ -48,6 +48,7 @@ interface PlatformSummary {
   gamelistPath: string | null;
   gamelistGenerated: boolean;
   acceptedExtensions: string[];
+  romFileCount: number;
   emulatorCount: number;
   coreCount: number;
   emulators: EmulatorOption[];
@@ -120,6 +121,7 @@ interface GameLibraryPage {
   platformId: string;
   gamelistPath: string;
   catalogGameCount: number;
+  previewVideoIndices?: number[];
   page: number;
   pageSize: number;
   totalEntries: number;
@@ -314,6 +316,7 @@ const state: DesktopState = {
 let preparedLaunchArgumentsJson: string | null = null;
 let consoleLaunchExpanded = false;
 let currentGameDetails: GameDetailsSummary | null = null;
+let launchInProgress = false;
 const splashStartedAt = performance.now();
 
 function updateSplashProgress(percent: number, message: string): void {
@@ -585,21 +588,15 @@ function setThemeLayerImage(image: HTMLImageElement, key: string, candidates: st
   image.src = usable[0];
 }
 
-const UGEE_SYMBOL_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <path d="M22 10H90L78 90H10Z" fill="#101114" fill-opacity=".9" stroke="#e45e58" stroke-width="4"/>
-  <path d="M27 72V53H39V72Z" fill="#e45e58"/>
-  <path d="M45 72V29H57V72Z" fill="#ff756b"/>
-  <path d="M63 72V43H75V72Z" fill="#e45e58"/>
-</svg>`;
-const UGEE_SYMBOL_DATA_URL = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(UGEE_SYMBOL_SVG)}`;
+const UGEE_SYMBOL_URL = new URL("./assets/ugee/ugee-symbol-transparent.webp", window.location.href).href;
 
 function showUgeeSymbol(placement: ThemeProfile["systemLogoPlacement"]): void {
   applyThemePlacement(consoleThemeBrand, placement);
   consoleThemeBrand.alt = "UGEE";
   consoleThemeBrand.hidden = false;
-  if (consoleThemeBrand.dataset.ugeeSymbol !== "v1") {
-    consoleThemeBrand.dataset.ugeeSymbol = "v1";
-    consoleThemeBrand.src = UGEE_SYMBOL_DATA_URL;
+  if (consoleThemeBrand.dataset.ugeeSymbol !== "brand-v2") {
+    consoleThemeBrand.dataset.ugeeSymbol = "brand-v2";
+    consoleThemeBrand.src = UGEE_SYMBOL_URL;
   }
 }
 
@@ -811,7 +808,9 @@ function syncConsoleGamesPlaceholder(): void {
 }
 
 function setConsoleScreen(mode: ConsoleScreenMode): void {
+  const changed = consoleScreenMode !== mode;
   consoleScreenMode = mode;
+  if (changed) state.detailsRequestId += 1;
   setConsoleGameScene(mode === "games");
   workspace.dataset.consoleScreen = mode;
   const platformScreen = mode === "platforms";
@@ -827,6 +826,7 @@ function setConsoleScreen(mode: ConsoleScreenMode): void {
   consoleEnterPlatform.hidden = !platformScreen;
   consoleBackPlatforms.hidden = platformScreen;
   consoleGamesToggle.hidden = platformScreen;
+  element<HTMLButtonElement>("console-search-toggle").hidden = platformScreen;
   consoleLaunchToggle.hidden = platformScreen;
   element<HTMLElement>("console-control-hints-platforms").hidden = !platformScreen;
   element<HTMLElement>("console-control-hints-games").hidden = platformScreen;
@@ -837,12 +837,11 @@ function setConsoleScreen(mode: ConsoleScreenMode): void {
     consoleGamesToggle.setAttribute("aria-expanded", "false");
     consoleLaunchExpanded = false;
     launchPanel.hidden = true;
-    consoleLaunchToggle.setAttribute("aria-expanded", "false");
     const platform = selectedPlatform();
     element("console-game-title-main").textContent = platform?.name || "Escolha uma plataforma";
     element("console-game-genre").textContent = "SELEÇÃO DE SISTEMA";
     element("console-game-description").textContent = platform
-      ? `${state.gamePage?.totalEntries ?? 0} jogos disponíveis. Pressione A ou Enter para abrir a biblioteca.`
+      ? `${platform?.romFileCount ?? state.gamePage?.catalogGameCount ?? 0} jogos disponíveis. Pressione A ou Enter para abrir a biblioteca.`
       : "As plataformas encontradas em roms aparecerão à direita.";
     consoleEnterPlatform.disabled = !platform;
   } else {
@@ -858,7 +857,7 @@ function setConsoleScreen(mode: ConsoleScreenMode): void {
       || "BIBLIOTECA DE JOGOS";
     element("console-game-description").textContent = currentGameDetails?.description
       || [currentGameDetails?.developer, currentGameDetails?.releaseDate].filter(Boolean).join(" · ")
-      || "Use as setas ou o direcional para percorrer os jogos. Pressione A para abrir as opções de execução.";
+      || "Use as setas ou o direcional para percorrer os jogos. Pressione A para executar ou X para opções.";
     consoleEnterPlatform.disabled = true;
     consoleLaunchToggle.hidden = false;
     consoleGamesToggle.hidden = false;
@@ -876,8 +875,12 @@ function openSelectedPlatform(): void {
   if (activatedPlatformKey !== platform.stableKey || (!state.gamePage && !state.gamesBusy && state.gamelistPath)) {
     activatePlatform(platform);
   }
+  void invoke("remember_platform_selection", { platformKey: platform.stableKey }).catch((error) => {
+    showToast(`Não foi possível salvar a plataforma selecionada: ${String(error)}`, true);
+  });
   setConsoleScreen("games");
   if (state.gamePage?.entries.length) {
+    if (state.selectedGameIndex !== null) void loadGameDetails(state.selectedGameIndex);
     renderGameCarousel();
     void loadGameCarouselAssets();
     window.requestAnimationFrame(() => {
@@ -894,6 +897,7 @@ function openSelectedPlatform(): void {
 
 function returnToPlatformSelection(): void {
   setConsoleScreen("platforms");
+  if (state.gamePage) void loadPlatformPreview(state.gamePage);
   const selected = systemCarouselHost.querySelector<HTMLButtonElement>(".carousel-card.is-selected")
     ?? platformList.querySelector<HTMLButtonElement>(".carousel-card.is-selected");
   selected?.focus();
@@ -1054,7 +1058,6 @@ function setPlatformSelection(platform: PlatformSummary): boolean {
   consoleGamesToggle.setAttribute("aria-expanded", "false");
   consoleLaunchExpanded = false;
   launchPanel.hidden = true;
-  consoleLaunchToggle.setAttribute("aria-expanded", "false");
   consoleLaunchToggle.disabled = true;
   state.gamesRequestId += 1;
   state.detailsRequestId += 1;
@@ -1070,12 +1073,14 @@ function setPlatformSelection(platform: PlatformSummary): boolean {
   gameCarouselAssetsLoaded.clear();
   setConsoleScreen("platforms");
   gameSearchInput.value = "";
+  state.gameFilter = "all";
+  document.querySelectorAll<HTMLButtonElement>("[data-game-filter]").forEach(button => button.classList.toggle("active", button.dataset.gameFilter === "all"));
 
   renderPlatformList();
   renderSelectedPlatform(platform);
   updateConsoleThemeFrame(platform, "platforms");
   consoleEnterPlatform.disabled = false;
-  element("console-game-count").textContent = "00";
+  element("console-game-count").textContent = String(platform.romFileCount ?? 0).padStart(2, "0");
   element("console-game-title").textContent = "Pronto para abrir";
   element("console-game-title-main").textContent = platform.name || platform.id;
   element("console-game-description").textContent = state.gamelistPath
@@ -1091,9 +1096,6 @@ function activatePlatform(platform: PlatformSummary): void {
     return;
   }
   activatedPlatformKey = platform.stableKey;
-  void invoke("remember_platform_selection", { platformKey: platform.stableKey }).catch((error) => {
-    showToast(`Não foi possível salvar a plataforma selecionada: ${String(error)}`, true);
-  });
   void loadInputProfiles(platform);
 
   if (state.gamelistPath) {
@@ -1107,9 +1109,14 @@ function activatePlatform(platform: PlatformSummary): void {
 }
 
 function previewPlatformSelection(platform: PlatformSummary): void {
-  setPlatformSelection(platform);
+  const changed = setPlatformSelection(platform);
   platformCarousel.setSelected(platform.stableKey);
   systemCarousel.setSelected(platform.stableKey);
+  if (changed) {
+    activatedPlatformKey = null;
+    // Hover/navigation must load the preview, not just activation by A.
+    activatePlatform(platform);
+  }
 }
 
 function movePlatformCarousel(offset: number): void {
@@ -1236,6 +1243,7 @@ function renderSelectedPlatform(platform: PlatformSummary | null): void {
     return;
   }
 
+  element("console-game-count").textContent = String(platform.romFileCount ?? 0).padStart(2, "0");
   title.textContent = platform.name || platform.id;
   element("console-platform-name").textContent = platformDisplayLabel(platform);
   element("console-platform-mark").textContent = platformDisplayLabel(platform).slice(0, 4).toUpperCase();
@@ -1316,6 +1324,7 @@ function renderCatalog(catalog: CatalogSummary): void {
     ? state.gamelistsByPlatform[state.selectedPlatformKey] ?? null
     : null;
   activatedPlatformKey = state.selectedPlatformKey;
+  currentGameDetails = null;
   state.gamePage = null;
   state.selectedGameIndex = null;
   state.gamesRequestId += 1;
@@ -1542,7 +1551,9 @@ async function loadPlatformGames(gamelistPath: string, page: number, selectLastE
     renderGamePage();
     updateLibraryControls();
 
-    if (state.selectedGameIndex !== null) {
+    if (consoleScreenMode === "platforms") {
+      void loadPlatformPreview(result);
+    } else if (state.selectedGameIndex !== null) {
       void loadGameDetails(state.selectedGameIndex);
     } else {
       clearGameDetails("Nenhum jogo corresponde à pesquisa atual.");
@@ -1668,7 +1679,7 @@ function renderGamePage(): void {
   gameList.replaceChildren();
 
   if (!page) {
-    element("console-game-count").textContent = "00";
+    element("console-game-count").textContent = String(selectedPlatform()?.romFileCount ?? 0).padStart(2, "0");
     consoleEnterPlatform.disabled = !selectedPlatform();
     renderEmptyGameList("Selecione uma plataforma e abra a gamelist.xml correspondente.");
     renderGameCarousel();
@@ -1678,7 +1689,7 @@ function renderGamePage(): void {
 
   element<HTMLSpanElement>("game-count").textContent =
     String(page.totalEntries).padStart(2, "0");
-  element("console-game-count").textContent = String(page.totalEntries).padStart(2, "0");
+  element("console-game-count").textContent = String(selectedPlatform()?.romFileCount ?? page.catalogGameCount).padStart(2, "0");
   consoleEnterPlatform.disabled = !selectedPlatform();
   element<HTMLSpanElement>("game-page-label").textContent =
     page.totalPages > 0 ? `PÁGINA ${page.page} / ${page.totalPages}` : "PÁGINA —";
@@ -1754,9 +1765,6 @@ function selectGameEntry(entryIndex: number): void {
   if (!entry) return;
   state.selectedGameIndex = entry.originalIndex;
   restoreVisualProfileSelection();
-  visualProfileSelect.value = "original";
-  visualProfileStatus.dataset.state = "idle";
-  visualProfileStatus.textContent = "Selecione um perfil gráfico ou abra o fluxo de remasterização.";
   gameCarousel.setSelected(String(entry.originalIndex));
   gameCarouselHost.querySelector<HTMLButtonElement>(".carousel-card.is-selected")?.focus();
   consoleGamesDrawer.hidden = true;
@@ -1788,6 +1796,46 @@ function moveSelectedGame(offset: number): void {
     return;
   }
   selectGameEntry(entries[next].originalIndex);
+}
+
+async function loadPlatformPreview(page: GameLibraryPage): Promise<void> {
+  const platform = selectedPlatform();
+  if (!platform || !state.systemsPath || !state.settingsPath) return;
+  const requestId = ++state.detailsRequestId;
+  const valid = () => requestId === state.detailsRequestId &&
+    consoleScreenMode === "platforms" && state.selectedPlatformKey === platform.stableKey;
+  const indices = [...(page.previewVideoIndices ?? page.entries.filter(e => e.kind === "game" && e.hasVideo).map(e => e.originalIndex))];
+  // Sample across the verified catalog; limit failed-media lookups.
+  const randomized: number[] = [];
+  while (indices.length && randomized.length < 8) {
+    randomized.push(indices.splice(Math.floor(Math.random() * indices.length), 1)[0]);
+  }
+  const fallback = page.entries.find(e => e.kind === "game")?.originalIndex;
+  if (fallback !== undefined && !randomized.includes(fallback)) randomized.push(fallback);
+  let image: GameDetailsSummary | null = null;
+  for (const entryIndex of randomized) {
+    if (!valid()) return;
+    try {
+      const details = await invoke<GameDetailsSummary>("load_game_details", {
+        systemsPath: state.systemsPath, settingsPath: state.settingsPath,
+        platformKey: platform.stableKey, gamelistPath: page.gamelistPath, entryIndex
+      });
+      if (!valid()) return;
+      if (!image && (details.imageDataUrl || details.screenshotDataUrl)) image = details;
+      if (details.videoDataUrl) { renderPlatformPreview(details); return; }
+    } catch { if (!valid()) return; }
+  }
+  if (valid() && image) renderPlatformPreview(image);
+}
+
+function renderPlatformPreview(details: GameDetailsSummary): void {
+  element("console-game-title").textContent = details.name || fileName(details.path);
+  const scene = details.screenshotDataUrl || details.imageDataUrl;
+  if (scene) consolePreviewImage.src = scene;
+  else consolePreviewImage.removeAttribute("src");
+  consolePreviewImage.hidden = !scene;
+  consolePreviewPlaceholder.hidden = Boolean(scene);
+  updatePreviewVideo(details.videoDataUrl, Boolean(scene));
 }
 
 async function loadGameDetails(entryIndex: number): Promise<void> {
@@ -1868,6 +1916,7 @@ function refreshLaunchCoreOptions(): void {
       launchCoreSelect.append(option);
     });
     launchCoreSelect.disabled = false;
+    launchCoreSelect.value = emulator.cores[0];
   } else {
     launchCoreSelect.disabled = true;
   }
@@ -1903,7 +1952,9 @@ function renderLaunchControls(kind: "game" | "folder"): void {
     launchEmulatorSelect.append(option);
   });
 
+  launchEmulatorSelect.value = platform.emulators[0].id;
   refreshLaunchCoreOptions();
+  restoreVisualProfileSelection();
 }
 
 function appendLaunchWarning(warning: LaunchWarningSummary): void {
@@ -2013,17 +2064,14 @@ async function prepareLaunch(): Promise<void> {
 
 function clearConsolePreview(): void {
   currentGameDetails = null;
-  const activePlatform = consoleScreenMode === "platforms" ? selectedPlatform() : null;
-  if (activePlatform) {
-    const systemBackground = systemThemeAsset(resolveSystemThemeId(activePlatform), "background.png");
-    consoleBackdrop.src = systemBackground;
-    consoleBackdrop.hidden = false;
-    consoleBackdrop.classList.add("is-system-background");
+  if (consoleScreenMode === "platforms") {
+    updateConsoleThemeFrame(selectedPlatform(), "platforms");
   } else {
     consoleBackdrop.removeAttribute("src");
     consoleBackdrop.hidden = true;
     consoleBackdrop.classList.remove("is-system-background");
   }
+  stopPreviewVideo();
   consoleArt.removeAttribute("src");
   consoleArt.hidden = true;
   consoleArtPlaceholder.hidden = false;
@@ -2032,7 +2080,7 @@ function clearConsolePreview(): void {
   consolePreviewPlaceholder.hidden = false;
   consoleLaunchToggle.disabled = true;
   consoleLaunchExpanded = false;
-  consoleLaunchToggle.setAttribute("aria-expanded", "false");
+  consoleGamesToggle.setAttribute("aria-expanded", "false");
   launchPanel.hidden = true;
 }
 
@@ -2205,39 +2253,50 @@ function renderGameDetails(details: GameDetailsSummary): void {
   favoriteToggleButton.textContent = details.isFavorite ? "★ Remover dos favoritos" : "☆ Adicionar aos favoritos";
   favoriteToggleButton.classList.toggle("is-favorite", details.isFavorite);
 
-  if (details.videoDataUrl) {
-    // O preview deve tocar automaticamente com áudio moderado e sem UI nativa.
-    // O Tauri/WebView2 recebe a política de autoplay no tauri.conf.json.
-    gameVideo.controls = false;
-    gameVideo.removeAttribute("controls");
-    gameVideo.defaultMuted = false;
-    gameVideo.muted = false;
-    gameVideo.volume = 0.4;
-    gameVideo.loop = true;
-    gameVideo.playsInline = true;
-    gameVideo.disablePictureInPicture = true;
-    gameVideo.setAttribute("controlslist", "nodownload noplaybackrate noremoteplayback");
-    gameVideo.setAttribute("disablepictureinpicture", "");
-    gameVideo.tabIndex = -1;
-    gameVideo.src = details.videoDataUrl;
-    gameVideo.hidden = false;
-    consolePreviewImage.hidden = true;
-    consolePreviewPlaceholder.hidden = true;
-    void gameVideo.play().catch((error: unknown) => {
-      // Não silencia o vídeo como fallback: mantém o volume solicitado e registra
-      // a falha para diagnóstico caso o WebView não consiga iniciar a mídia.
-      console.warn("UGEE: não foi possível iniciar a prévia com áudio:", error);
-    });
-  } else {
-    gameVideo.pause();
-    gameVideo.removeAttribute("src");
-    gameVideo.load();
-    gameVideo.hidden = true;
-    consolePreviewImage.hidden = !details.imageDataUrl;
-    consolePreviewPlaceholder.hidden = Boolean(details.imageDataUrl);
-  }
+  updatePreviewVideo(details.videoDataUrl, Boolean(sceneImage));
 }
 
+
+function stopPreviewVideo(): void {
+  gameVideo.onerror = null;
+  gameVideo.pause();
+  gameVideo.removeAttribute("src");
+  gameVideo.load();
+  gameVideo.hidden = true;
+}
+
+function updatePreviewVideo(url: string | null, hasImage: boolean): void {
+  stopPreviewVideo();
+  if (!url) {
+    consolePreviewImage.hidden = !hasImage;
+    consolePreviewPlaceholder.hidden = hasImage;
+    return;
+  }
+  gameVideo.controls = false;
+  gameVideo.muted = false;
+  gameVideo.defaultMuted = false;
+  gameVideo.volume = 0.4;
+  gameVideo.loop = true;
+  gameVideo.playsInline = true;
+  gameVideo.disablePictureInPicture = true;
+  gameVideo.tabIndex = -1;
+  gameVideo.src = url;
+  gameVideo.hidden = false;
+  consolePreviewImage.hidden = true;
+  consolePreviewPlaceholder.hidden = true;
+  const fallback = () => {
+    if (gameVideo.getAttribute("src") !== url) return;
+    stopPreviewVideo();
+    consolePreviewImage.hidden = !hasImage;
+    consolePreviewPlaceholder.hidden = hasImage;
+  };
+  gameVideo.onerror = fallback;
+  void gameVideo.play().catch(() => {
+    if (gameVideo.getAttribute("src") !== url) return;
+    gameVideo.muted = true;
+    void gameVideo.play().catch(fallback);
+  });
+}
 
 function readRuntimeBindings(): Record<string, string> {
   const raw = runtimeBindingsInput.value.trim();
@@ -2326,6 +2385,39 @@ async function prepareFinalExecution(): Promise<void> {
     prepareExecutionButton.disabled = false;
     prepareExecutionButton.classList.remove("loading");
   }
+}
+
+async function launchGameDirectly(): Promise<void> {
+  if (launchInProgress || state.gamesBusy || consoleScreenMode !== "games") return;
+  if (state.selectedGameKind !== "game" || !currentGameDetails ||
+      currentGameDetails.originalIndex !== state.selectedGameIndex) {
+    showToast("Aguarde o carregamento do jogo selecionado.", true);
+    return;
+  }
+  try {
+    const args = currentLaunchArguments();
+    if (!args) { showToast("Configure um emulador e núcleo em X · Opções.", true); return; }
+    launchInProgress = true;
+    consoleLaunchToggle.disabled = true;
+    const result = await invoke<SessionStartResult>("start_game_session", args);
+    stopPreviewVideo();
+    showToast(result.persistenceWarning || `Jogo iniciado. Sessão ${result.session.id} · PID ${result.session.processId}.`, Boolean(result.persistenceWarning));
+    await refreshSessions();
+  } catch (error) {
+    showToast(`Falha ao iniciar o jogo: ${String(error)}`, true);
+  } finally {
+    launchInProgress = false;
+    consoleLaunchToggle.disabled = state.selectedGameKind !== "game";
+  }
+}
+
+function toggleGameOptions(): void {
+  if (consoleScreenMode !== "games" || state.selectedGameKind !== "game") return;
+  consoleLaunchExpanded = !consoleLaunchExpanded;
+  launchPanel.hidden = !consoleLaunchExpanded;
+  consoleGamesToggle.setAttribute("aria-expanded", String(consoleLaunchExpanded));
+  if (consoleLaunchExpanded) launchEmulatorSelect.focus();
+  else consoleGamesToggle.focus();
 }
 
 async function startSelectedGame(): Promise<void> {
@@ -2533,7 +2625,7 @@ function updateVisualProfileHint(): void {
     original: "Original: mantém a imagem original, sem shader.",
     aprimorado_hd: "Aprimorado HD: aumenta a definição, sem trocar sprites.",
     crt_classic: "CRT Clássico: aplica scanlines e máscara RGB.",
-    evolution: "Evolução: use o fluxo de remasterização abaixo. A ativação ao vivo depende do adaptador do jogo."
+    evolution: "Evolução: o Bloco 9 AGE existe como motor e ponte de frames; não está ligado automaticamente ao emulador externo. Use o remaster manual quando aplicável."
   };
   visualProfileStatus.dataset.state = "idle";
   visualProfileStatus.textContent = hints[profile];
@@ -2610,8 +2702,34 @@ function focusListItem(containerSelector: string, itemSelector: string, delta: n
 }
 
 function applyNavigationControl(control: string): void {
+  if (workspace.dataset.view !== "library") return;
   const focused = document.activeElement;
   const gamesDrawerOpen = !consoleGamesDrawer.hidden;
+  if (control === "b" && !consoleMenuDrawer.hidden) {
+    consoleMenuDrawer.hidden = true; consoleMenuToggle.setAttribute("aria-expanded", "false"); consoleMenuToggle.focus(); return;
+  }
+  if (control === "b" && consoleLaunchExpanded) { toggleGameOptions(); return; }
+  if (!consoleMenuDrawer.hidden || consoleLaunchExpanded) {
+    const panel = !consoleMenuDrawer.hidden ? consoleMenuDrawer : launchPanel;
+    const controls = Array.from(panel.querySelectorAll<HTMLElement>("button, select, input, textarea, summary"))
+      .filter(item => !item.hasAttribute("disabled") && !item.closest("[hidden]") && item.getClientRects().length > 0);
+    if (control === "up" || control === "down") {
+      const index = controls.indexOf(focused as HTMLElement);
+      controls[Math.max(0, Math.min(controls.length - 1, index + (control === "up" ? -1 : 1)))]?.focus(); return;
+    }
+    if ((control === "left" || control === "right") && focused instanceof HTMLSelectElement && panel.contains(focused)) {
+      const direction = control === "left" ? -1 : 1;
+      for (let index = focused.selectedIndex + direction; index >= 0 && index < focused.options.length; index += direction) {
+        if (!focused.options[index].disabled && focused.options[index].value) {
+          focused.selectedIndex = index;
+          focused.dispatchEvent(new window.Event("change", {bubbles:true})); break;
+        }
+      }
+      return;
+    }
+    if (control === "a" && focused instanceof HTMLElement && panel.contains(focused)) { focused.click(); return; }
+    if (control !== "x" && control !== "y") return;
+  }
 
   if (control === "up" || control === "down") {
     if (consoleScreenMode === "games" && !gamesDrawerOpen) {
@@ -2648,11 +2766,8 @@ function applyNavigationControl(control: string): void {
       openSelectedPlatform();
       return;
     }
-    if (focused instanceof HTMLElement && focused !== document.body) {
-      focused.click();
-    } else {
-      consoleLaunchToggle.click();
-    }
+    if (gamesDrawerOpen && focused instanceof HTMLButtonElement && focused.closest("#game-list")) focused.click();
+    else void launchGameDirectly();
     return;
   }
 
@@ -2673,7 +2788,7 @@ function applyNavigationControl(control: string): void {
   }
 
   if (control === "x" && consoleScreenMode === "games") {
-    consoleGamesToggle.click();
+    toggleGameOptions();
     return;
   }
   if (control === "y") {
@@ -2716,11 +2831,19 @@ function pollGamepadNavigation(): void {
   );
   if (connected) {
     const profile = activeInputProfile();
-    if (profile) {
+    if (profile || connected.mapping === "standard") {
       const active = new Set<string>();
-      const deadzone = Math.max(0.1, Math.min(0.9, profile.deadzonePercent / 100));
-      for (const binding of profile.bindings) {
+      const deadzone = Math.max(0.1, Math.min(0.9, (profile?.deadzonePercent ?? 16) / 100));
+      for (const binding of profile?.bindings ?? []) {
         if (gamepadBindingPressed(connected, binding, deadzone)) active.add(binding.control);
+      }
+      if (!profile || profile.id === "gamepad-standard") {
+        for (const [index, control] of [[0,"a"],[1,"b"],[2,"x"],[3,"y"],[12,"up"],[13,"down"],[14,"left"],[15,"right"]] as const)
+          if (connected.buttons[index]?.pressed) active.add(control);
+        if (!profile) {
+          if ((connected.axes[1] ?? 0) < -deadzone) active.add("up");
+          if ((connected.axes[1] ?? 0) > deadzone) active.add("down");
+        }
       }
       for (const control of active) {
         if (!previousGamepadControls.has(control)) applyNavigationControl(control);
@@ -2735,62 +2858,18 @@ function pollGamepadNavigation(): void {
 
 function configureKeyboardNavigation(): void {
   window.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") { event.preventDefault(); applyNavigationControl("b"); return; }
     const target = event.target;
-    if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement ||
-        target instanceof HTMLSelectElement || (target instanceof HTMLElement && target.isContentEditable)) {
-      return;
-    }
-
-    const focused = document.activeElement;
-    const inPlatforms = focused instanceof HTMLElement && Boolean((focused.closest("#platform-list") || focused.closest("#system-carousel")));
-    const inGames = focused instanceof HTMLElement && Boolean(focused.closest("#game-list"));
-    const selectedPlatform = systemCarouselHost.querySelector<HTMLButtonElement>(".carousel-card.is-selected")
-      ?? platformList.querySelector<HTMLButtonElement>(".carousel-card.is-selected");
-
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      event.preventDefault();
-      const direction = event.key === "ArrowUp" ? -1 : 1;
-      if (consoleScreenMode === "games" && consoleGamesDrawer.hidden) {
-        moveSelectedGame(direction);
-      } else if (inGames) {
-        focusListItem("#game-list", ".game-row", direction);
-      } else if (consoleScreenMode === "platforms") {
-        movePlatformCarousel(direction);
-      } else {
-        moveSelectedGame(direction);
-      }
-    } else if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
-      if (consoleScreenMode === "games" && consoleGamesDrawer.hidden && event.key === "ArrowLeft") {
-        event.preventDefault();
-        returnToPlatformSelection();
-      } else if (consoleScreenMode === "games" && consoleGamesDrawer.hidden && event.key === "ArrowRight") {
-        event.preventDefault();
-        consoleLaunchToggle.focus();
-      } else if (event.key === "ArrowRight" && inPlatforms) {
-        event.preventDefault();
-        openSelectedPlatform();
-      } else if (event.key === "ArrowLeft" && inGames) {
-        event.preventDefault();
-        selectedPlatform?.focus();
-      }
-    } else if (event.key === "Escape") {
-      event.preventDefault();
-      if (consoleGamesDrawer && !consoleGamesDrawer.hidden) {
-        consoleGamesDrawer.hidden = true;
-        consoleGamesToggle.setAttribute("aria-expanded", "false");
-        consoleGamesToggle.focus();
-      } else if (consoleScreenMode === "games") {
-        returnToPlatformSelection();
-      } else {
-        selectedPlatform?.focus();
-      }
-    } else if (event.key === "Enter" && consoleScreenMode === "platforms" && inPlatforms) {
-      event.preventDefault();
-      openSelectedPlatform();
-    } else if (event.key === "Enter" && consoleScreenMode === "games" && !inGames) {
-      event.preventDefault();
-      consoleLaunchToggle.click();
-    }
+    if (event.altKey || event.ctrlKey || event.metaKey || target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement ||
+        (target instanceof HTMLElement && target.isContentEditable)) return;
+    if (workspace.dataset.view !== "library") return;
+    const control = ({ArrowUp:"up", ArrowDown:"down", ArrowLeft:"left", ArrowRight:"right",
+      Enter:"a", a:"a", A:"a", b:"b", B:"b", x:"x", X:"x", y:"y", Y:"y"} as Record<string,string>)[event.key];
+    if (!control) return;
+    if (event.repeat && !["up","down","left","right"].includes(control)) return;
+    event.preventDefault();
+    applyNavigationControl(control);
   });
 }
 
@@ -2828,7 +2907,13 @@ function configureNavigation(): void {
 
       workspace.dataset.view = target;
       element<HTMLElement>("app").classList.toggle("console-mode", target === "library");
-      if (target === "library") setConsoleScreen("platforms");
+      if (target === "library") {
+        setConsoleScreen("platforms");
+        if (state.gamePage) void loadPlatformPreview(state.gamePage);
+      } else {
+        state.detailsRequestId += 1;
+        stopPreviewVideo();
+      }
       consoleMenuDrawer.hidden = true;
       consoleMenuToggle.setAttribute("aria-expanded", "false");
       document.querySelectorAll<HTMLButtonElement>("[data-nav]").forEach((item) => {
@@ -2929,21 +3014,17 @@ async function initialize(): Promise<void> {
   consoleMenuToggle.addEventListener("click", () => {
     consoleMenuDrawer.hidden = !consoleMenuDrawer.hidden;
     consoleMenuToggle.setAttribute("aria-expanded", String(!consoleMenuDrawer.hidden));
+    if (!consoleMenuDrawer.hidden) consoleMenuDrawer.querySelector<HTMLButtonElement>("button:not([hidden])")?.focus();
+    else consoleMenuToggle.focus();
   });
-  consoleGamesToggle.addEventListener("click", () => {
+  consoleGamesToggle.addEventListener("click", toggleGameOptions);
+  element<HTMLButtonElement>("console-search-toggle").addEventListener("click", () => {
+    consoleMenuDrawer.hidden = true;
+    consoleMenuToggle.setAttribute("aria-expanded", "false");
     consoleGamesDrawer.hidden = !consoleGamesDrawer.hidden;
-    consoleGamesToggle.setAttribute("aria-expanded", String(!consoleGamesDrawer.hidden));
-    if (!consoleGamesDrawer.hidden) {
-      const firstGame = gameList.querySelector<HTMLButtonElement>(".game-row");
-      firstGame?.focus();
-    }
+    if (!consoleGamesDrawer.hidden) gameSearchInput.focus();
   });
-  consoleLaunchToggle.addEventListener("click", () => {
-    if (consoleLaunchToggle.disabled) return;
-    consoleLaunchExpanded = !consoleLaunchExpanded;
-    launchPanel.hidden = !consoleLaunchExpanded;
-    consoleLaunchToggle.setAttribute("aria-expanded", String(consoleLaunchExpanded));
-  });
+  consoleLaunchToggle.addEventListener("click", () => void launchGameDirectly());
   consoleEnterPlatform.addEventListener("click", openSelectedPlatform);
   consoleBackPlatforms.addEventListener("click", returnToPlatformSelection);
 
