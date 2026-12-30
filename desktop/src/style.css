@@ -4835,3 +4835,16 @@ body { font-size: 15px; }
 .remaster-workflow-fields figcaption { font-size: .8rem; }
 .remaster-workflow-fields pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .8rem; padding: 10px; max-height: 220px; overflow: auto; border: 1px solid #526078; border-radius: 7px; }
 .remaster-workflow-fields pre[data-error="true"] { color: #ef8585; }
+
+
+/* UGEE identity and joystick semantics, independent of imported themes. */
+.brand-mark { object-fit: contain; border: 0; background: transparent; padding: 0; transform: none; }
+.startup-splash .splash-background-image { object-fit: contain; background: #101b27; }
+.startup-splash .splash-atmosphere { background: linear-gradient(180deg, transparent 65%, rgba(8,14,24,.94)); }
+.startup-splash .splash-ugee-title { color: #f4f8ff; font: 700 clamp(16px, 2.6vw, 34px)/1.2 var(--display); text-align: center; margin: 0 0 18px; text-shadow: 0 2px 8px #000; }
+.startup-splash .splash-loading { width: min(780px, 78vw); }
+#workspace.workspace[data-view="library"] #console-menu-toggle .console-action-key { background: #f4d35e !important; color: #101114 !important; }
+#workspace.workspace[data-view="library"] #console-games-toggle .console-action-key { background: #72b8f4 !important; color: #101114 !important; }
+#workspace.workspace[data-view="library"] #console-enter-platform .console-action-key,
+#workspace.workspace[data-view="library"] #console-launch-toggle .console-action-key { background: #70df89 !important; color: #101114 !important; }
+#workspace.workspace[data-view="library"] #console-back-platforms .console-action-key { background: #f17c75 !important; color: #101114 !important; }
