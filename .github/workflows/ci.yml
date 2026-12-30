@@ -53,9 +53,9 @@ jobs:
       - name: Build TypeScript and Vite frontend
         working-directory: desktop
         run: npm run build
-      - name: Test desktop remaster workflow
+      - name: Test desktop navigation and remaster workflow
         working-directory: desktop
-        run: npm run test:remaster
+        run: npm run test:desktop
       - name: Check Tauri Rust formatting
         run: cargo fmt --manifest-path desktop/src-tauri/Cargo.toml -- --check
       - name: Check Tauri backend
