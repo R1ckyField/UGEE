@@ -64,28 +64,38 @@ jobs:
         run: cargo test --manifest-path desktop/src-tauri/Cargo.toml
 
   python-ai:
-    name: Python/PyTorch AI tests (Windows)
-    runs-on: windows-latest
+    name: Python/PyTorch AI tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Install AI package and test dependencies
-        shell: pwsh
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install -e "./python[training,test]"
+      - name: Install base dependencies
+        run: python -m pip install -e "./python[test]"
+      - name: Test AGE without neural runtime
+        env:
+          PYTHONPATH: python
+        run: python -m unittest teste.python.test_age -v
+      - name: Install PyTorch CPU
+        run: python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.10"
+      - name: Verify PyTorch
+        run: python -c "import torch; print(torch.__version__); assert torch.zeros(1).device.type == 'cpu'"
       - name: Run Python tests
-        shell: pwsh
-        run: |
-          $env:PYTHONPATH = "${{ github.workspace }}\python"
-          python -m unittest discover -s teste/python -v
+        env:
+          PYTHONPATH: python
+          OMP_NUM_THREADS: "2"
+          MKL_NUM_THREADS: "2"
+        run: python -m unittest discover -s teste/python -v
       - name: Diagnose CPU/GPU selection
-        shell: pwsh
-        run: |
-          $env:PYTHONPATH = "${{ github.workspace }}\python"
-          python -m ugee_ai.cli diagnostics
+        if: always()
+        env:
+          PYTHONPATH: python
+        run: python -m ugee_ai.cli diagnostics
 
   remaster-workflow:
     name: Remaster workflow and package interoperability
@@ -102,6 +112,8 @@ jobs:
         run: cargo build --locked -p ugee-core --example live_package_smoke
       - name: Install CPU image dependencies
         run: python -m pip install -e ./python
+      - name: AGE Rust/Python software-frame smoke
+        run: cargo run --locked -p ugee-ai --example age_smoke
       - name: Run workflow and cross-language validation
         env:
           PYTHONPATH: python
